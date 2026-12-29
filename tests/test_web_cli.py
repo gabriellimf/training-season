@@ -182,6 +182,18 @@ def test_bad_setting_exits_two_before_serving(
     assert serve.calls == []
 
 
+def test_a_missing_password_exits_two_before_serving(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    environ = {**_cli_environ(tmp_path), "APP_PASSWORD": ""}
+    serve = RecordingServe()
+
+    assert main([], environ=environ, serve=serve) == 2
+
+    assert "APP_PASSWORD must be set" in capsys.readouterr().err
+    assert serve.calls == []
+
+
 def test_host_and_port_defaults_and_bounds() -> None:
     assert web_host_from_environment({"WEB_HOST": " "}) == "127.0.0.1"
     assert web_port_from_environment({}) == 8000

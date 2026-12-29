@@ -6,12 +6,11 @@ import logging
 from typing import TYPE_CHECKING
 
 import pytest
-from fastapi.testclient import TestClient
 
 from garmin_auth_fakes import _FAKE_CODE, _FAKE_EMAIL, _FAKE_PASSWORD, _begin_mfa
 from training_season.garmin_auth import GARMIN_EMAIL_ENV, GARMIN_PASSWORD_ENV
 from training_season.web_responses import BUSY_TEXT, INVALID_REQUEST_TEXT
-from web_fakes import build_web_app, context_of, web_environ
+from web_fakes import build_web_app, context_of, signed_in_client, web_environ
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -42,7 +41,7 @@ def test_accepted_code_saves_the_token(
     app = _app(tmp_path, factory)
     _begin_mfa(auth_config, fake_server, factory)
 
-    with TestClient(app) as client:
+    with signed_in_client(app) as client:
         body = client.post("/api/garmin/mfa", json={"code": _FAKE_CODE}).json()
 
     assert body == {
@@ -63,7 +62,7 @@ def test_rejected_code_keeps_the_login_and_is_never_logged_or_echoed(
     _begin_mfa(auth_config, fake_server, factory)
     caplog.set_level(logging.DEBUG)
 
-    with TestClient(app) as client:
+    with signed_in_client(app) as client:
         response = client.post("/api/garmin/mfa", json={"code": _WRONG_CODE})
 
     body = response.json()
@@ -78,7 +77,7 @@ def test_login_that_needs_a_code_shows_the_pending_state(
     app = _app(tmp_path, factory)
     fake_server.credential_outcomes.append("mfa")
 
-    with TestClient(app) as client:
+    with signed_in_client(app) as client:
         body = client.post("/api/garmin/login", json={}).json()
 
     assert (body["status"], body["garmin"]["state"]) == ("mfa_required", "mfa_pending")
@@ -99,7 +98,7 @@ def test_bad_code_body_is_invalid_and_not_echoed(
     content: str,
     status_code: int,
 ) -> None:
-    with TestClient(_app(tmp_path, factory)) as client:
+    with signed_in_client(_app(tmp_path, factory)) as client:
         response = client.post(
             "/api/garmin/mfa", content=content, headers={"Content-Type": content_type}
         )
@@ -113,7 +112,7 @@ def test_code_while_the_coach_works_is_busy(
 ) -> None:
     app = _app(tmp_path, factory)
 
-    with context_of(app).work.run("week_one"), TestClient(app) as client:
+    with context_of(app).work.run("week_one"), signed_in_client(app) as client:
         response = client.post("/api/garmin/mfa", json={"code": _FAKE_CODE})
 
     assert response.status_code == 409

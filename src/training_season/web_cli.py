@@ -32,8 +32,8 @@ DEFAULT_WEB_HOST = "127.0.0.1"
 DEFAULT_WEB_PORT = 8000
 LOOPBACK_HOSTS = frozenset({"127.0.0.1", "::1", "localhost"})
 NOT_LOOPBACK_WARNING = (
-    "The chat page has no login yet: keep this address private to this machine "
-    "or a network only you use."
+    "Without HTTPS, the password crosses the network in clear text: keep this "
+    "address private to this machine or behind an HTTPS proxy."
 )
 
 _LOGGER = logging.getLogger(__name__)

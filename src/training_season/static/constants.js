@@ -34,7 +34,11 @@ export const TEXT = Object.freeze({
   yes: "Sim",
   no: "Não",
   mfaRequestedAt: "Pedido às ",
+  loginNoResponse: "Sem resposta do servidor. Tente de novo.",
+  loginCookieRefused: "O navegador não guardou a sessão. Abra a página com HTTPS ou use o Chrome ou o Firefox.",
 });
+
+export const LOGIN_PAGE = "/login.html";
 
 export const JOB_TEXT = Object.freeze({
   onboarding_turn: "O treinador está escrevendo…",

@@ -17,7 +17,15 @@ from training_season.plan_view import Intensity
 from training_season.web_work import CoachJob
 
 type PageMode = Literal["needs_onboarding", "onboarding", "week_one_pending", "ready"]
-type ErrorStatus = Literal["busy", "conflict", "invalid", "error"]
+type ErrorStatus = Literal[
+    "busy",
+    "conflict",
+    "invalid",
+    "error",
+    "signed_out",
+    "wrong_password",
+    "rate_limited",
+]
 type OnboardingReplyStatus = TurnStatus | Literal["model_failed"]
 type WeekOneStatus = Literal[
     "pushed", "partial", "empty", "rejected", "mfa_required", "failed"
@@ -29,6 +37,7 @@ MAX_PAGE_TEXT_LENGTH = 16_000
 MAX_CHECKIN_ANSWERS = 4
 MAX_CHECKIN_ANSWER_LENGTH = 400
 MAX_MFA_CODE_LENGTH = 32
+MAX_PASSWORD_LENGTH = 1024
 
 
 def _visible_athlete_text(text: str) -> str:
@@ -48,6 +57,18 @@ class ErrorView(BaseModel):
 
     status: ErrorStatus
     message: str
+
+
+class LoginBody(BaseModel):
+    """The password of the login page. It is never logged or sent back."""
+
+    password: str = Field(max_length=MAX_PASSWORD_LENGTH, repr=False)
+
+
+class LoginView(BaseModel):
+    """The password was right; the session is in the cookie, not in the body."""
+
+    status: Literal["signed_in"]
 
 
 class BusyView(BaseModel):

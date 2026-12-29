@@ -71,14 +71,19 @@ def _database_failed(request: Request, error: Exception) -> JSONResponse:
     return error_response(503, "error", DATABASE_FAILED_TEXT)
 
 
-def _is_api_path(path: str) -> bool:
+def is_api_path(path: str) -> bool:
+    """
+    Tell a JSON API path from a page file path.
+
+    Used as `is_api_path("/api/state")` -> `True`
+    """
     return path == API_PATH_PREFIX or path.startswith(f"{API_PATH_PREFIX}/")
 
 
 async def _http_error(request: Request, error: Exception) -> Response:
     if not isinstance(error, StarletteHTTPException):
         raise error
-    if not _is_api_path(request.url.path):
+    if not is_api_path(request.url.path):
         return await http_exception_handler(request, error)
     response = error_response(error.status_code, "invalid", INVALID_REQUEST_TEXT)
     response.headers.update(error.headers or {})
@@ -112,6 +117,6 @@ async def secured_response(
         _log_failure(request, error)
         response = error_response(500, "error", SERVER_FAILED_TEXT)
     response.headers.update(SECURITY_HEADERS)
-    if _is_api_path(request.url.path):
+    if is_api_path(request.url.path):
         response.headers.update(API_CACHE_HEADERS)
     return response

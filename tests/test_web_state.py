@@ -6,7 +6,6 @@ from contextlib import closing
 from typing import TYPE_CHECKING
 
 import pytest
-from fastapi.testclient import TestClient
 
 from garmin_auth_fakes import _begin_mfa, _write_fake_token
 from schema_rows import _insert_macro, _insert_weekly_plan
@@ -17,7 +16,7 @@ from training_season.onboarding_store import (
     open_session,
     write_cycle_message,
 )
-from web_fakes import build_web_app, context_of
+from web_fakes import build_web_app, context_of, signed_in_client
 
 if TYPE_CHECKING:
     import sqlite3
@@ -48,7 +47,7 @@ def _macro_with_week(connection: sqlite3.Connection) -> None:
 
 
 def _state(app: FastAPI) -> dict[str, object]:
-    with TestClient(app) as client:
+    with signed_in_client(app) as client:
         response = client.get("/api/state")
     assert response.status_code == 200
     body: dict[str, object] = response.json()
@@ -173,7 +172,7 @@ def test_messages_are_the_newest_turns_oldest_first(tmp_path: Path) -> None:
     app = build_web_app(tmp_path)
     _seed(tmp_path, _seed_history)
 
-    with TestClient(app) as client:
+    with signed_in_client(app) as client:
         response = client.get("/api/messages", params={"limit": 2})
 
     messages = response.json()["messages"]
@@ -188,7 +187,7 @@ def test_messages_without_a_limit_return_the_stored_turns(tmp_path: Path) -> Non
     app = build_web_app(tmp_path)
     _seed(tmp_path, _seed_history)
 
-    with TestClient(app) as client:
+    with signed_in_client(app) as client:
         response = client.get("/api/messages")
 
     assert len(response.json()["messages"]) == 3
@@ -196,7 +195,7 @@ def test_messages_without_a_limit_return_the_stored_turns(tmp_path: Path) -> Non
 
 @pytest.mark.parametrize("limit", ["0", "201", "x"])
 def test_messages_refuse_a_limit_outside_1_to_200(tmp_path: Path, limit: str) -> None:
-    with TestClient(build_web_app(tmp_path)) as client:
+    with signed_in_client(build_web_app(tmp_path)) as client:
         response = client.get("/api/messages", params={"limit": limit})
 
     assert response.status_code == 422
