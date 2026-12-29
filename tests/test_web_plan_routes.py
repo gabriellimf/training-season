@@ -4,18 +4,16 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from fastapi.testclient import TestClient
-
 from garmin_push_fakes import week_text
 from schema_rows import _insert_macro, _insert_weekly_plan
-from web_fakes import build_web_app, web_database
+from web_fakes import build_web_app, signed_in_client, web_database
 
 if TYPE_CHECKING:
     from pathlib import Path
 
 
 def test_plan_without_a_macro_has_no_weeks(tmp_path: Path) -> None:
-    with TestClient(build_web_app(tmp_path)) as client:
+    with signed_in_client(build_web_app(tmp_path)) as client:
         body = client.get("/api/plan").json()
 
     assert body == {"today": "2026-11-16", "weeks": []}
@@ -36,7 +34,7 @@ def test_plan_card_is_the_stored_week_as_json(tmp_path: Path) -> None:
         )
         connection.commit()
 
-    with TestClient(app) as client:
+    with signed_in_client(app) as client:
         weeks = client.get("/api/plan").json()["weeks"]
 
     assert [(w["week_start"], w["week_end"]) for w in weeks] == [

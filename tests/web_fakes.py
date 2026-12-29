@@ -7,10 +7,13 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
+from fastapi.testclient import TestClient
+
 from llm_fakes import QueuedReplyAdapter
 from training_season.database import connect
 from training_season.garmin_auth import default_garmin_factory
 from training_season.web_app import create_app
+from training_season.web_session import SESSION_COOKIE
 from training_season.web_settings import WebContext, WebDependencies
 
 if TYPE_CHECKING:
@@ -25,6 +28,7 @@ if TYPE_CHECKING:
     from training_season.onboarding_cli import AdapterFactory
 
 TEST_HOST = "testserver"
+TEST_PASSWORD = "senha-de-teste"  # noqa: S105
 PLACEHOLDER_PAGE = "<!doctype html><title>Treino</title>"
 NOW = datetime(2026, 11, 16, 20, 0, tzinfo=UTC)
 
@@ -35,6 +39,7 @@ def web_environ(tmp_path: Path) -> dict[str, str]:
         "TZ": "America/Sao_Paulo",
         "GARMIN_TOKEN_DIR": str(tmp_path / "garmin"),
         "WEB_ALLOWED_HOSTS": TEST_HOST,
+        "APP_PASSWORD": TEST_PASSWORD,
     }
 
 
@@ -106,3 +111,8 @@ def context_of(app: FastAPI) -> WebContext:
     context = app.state.web_context
     assert isinstance(context, WebContext)
     return context
+
+
+def signed_in_client(app: FastAPI) -> TestClient:
+    token = context_of(app).sessions.issue(NOW)
+    return TestClient(app, cookies={SESSION_COOKIE: token})

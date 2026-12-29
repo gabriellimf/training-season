@@ -25,8 +25,11 @@ from training_season.onboarding_cli import (
     utc_clock,
 )
 from training_season.timeformat import training_date, training_zone_from_environment
+from training_season.web_password_gate import PasswordGate
+from training_season.web_session import SessionSigner
 from training_season.web_work import CheckinSlot, CoachWork
 
+APP_PASSWORD_ENV = "APP_PASSWORD"  # noqa: S105
 WEB_ALLOWED_HOSTS_ENV = "WEB_ALLOWED_HOSTS"
 DEFAULT_ALLOWED_HOSTS = "127.0.0.1,localhost"
 
@@ -47,11 +50,12 @@ class WebDependencies:
 
 @dataclass(frozen=True, slots=True)
 class WebSettings:
-    """The validated settings: the coach setup, the database file, the hosts."""
+    """The validated settings: the coach setup, the database, the hosts, the login."""
 
     setup: CoachSetup
     database_path: Path
     allowed_hosts: tuple[str, ...]
+    app_password: str = field(repr=False)
     environ: Mapping[str, str] = field(repr=False)
     adapter_factory: AdapterFactory
 
@@ -63,6 +67,23 @@ class WebContext:
     settings: WebSettings
     work: CoachWork
     checkin: CheckinSlot
+    password_gate: PasswordGate
+    sessions: SessionSigner
+
+
+def app_password_from_environment(environ: Mapping[str, str]) -> str:
+    """
+    Return the one login password exactly as it is set, spaces included.
+
+    Used as `app_password_from_environment({"APP_PASSWORD": "uma senha longa"})`
+    """
+    password = environ.get(APP_PASSWORD_ENV, "")
+    if not password.strip():
+        raise WebConfigurationError(
+            f"{APP_PASSWORD_ENV} must be set to the password of the chat page. "
+            f"Got: {password!r}."
+        )
+    return password
 
 
 def allowed_hosts_from_environment(environ: Mapping[str, str]) -> tuple[str, ...]:
@@ -100,6 +121,7 @@ def load_web_settings(dependencies: WebDependencies) -> WebSettings:
         setup=setup,
         database_path=database_path_from_environment(environ),
         allowed_hosts=allowed_hosts_from_environment(environ),
+        app_password=app_password_from_environment(environ),
         environ=environ,
         adapter_factory=dependencies.adapter_factory,
     )

@@ -5,12 +5,16 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import pytest
-from fastapi.testclient import TestClient
 
 from garmin_push_fakes import FakeGarminCalendar, push_factory_for
 from training_season.web_request_guard import MAX_BODY_BYTES
 from training_season.web_responses import INVALID_REQUEST_TEXT, SECURITY_HEADERS
-from web_fakes import RecordingAdapterFactory, build_web_app, web_database
+from web_fakes import (
+    RecordingAdapterFactory,
+    build_web_app,
+    signed_in_client,
+    web_database,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -55,7 +59,7 @@ def test_bodyless_route_refuses_a_body_that_is_not_json_and_does_not_run(
     factory, clients = push_factory_for(fake_server, FakeGarminCalendar())
     app = build_web_app(tmp_path, adapter_factory=adapters, garmin_factory=factory)
 
-    with TestClient(app) as client:
+    with signed_in_client(app) as client:
         response = client.post(path, content=b"{}", headers=headers)
 
     _assert_refused(415, response)
@@ -71,7 +75,7 @@ def test_json_body_without_a_content_type_does_not_reach_the_mfa_route(
     factory, clients = push_factory_for(fake_server, FakeGarminCalendar())
     app = build_web_app(tmp_path, garmin_factory=factory)
 
-    with TestClient(app) as client:
+    with signed_in_client(app) as client:
         response = client.post("/api/garmin/mfa", content=b'{"code": "123456"}')
 
     _assert_refused(415, response)
@@ -80,7 +84,7 @@ def test_json_body_without_a_content_type_does_not_reach_the_mfa_route(
 
 
 def test_json_with_a_charset_reaches_the_route(tmp_path: Path) -> None:
-    with TestClient(build_web_app(tmp_path)) as client:
+    with signed_in_client(build_web_app(tmp_path)) as client:
         response = client.post(
             "/api/checkin/end",
             content=b"{}",
@@ -103,7 +107,7 @@ def test_json_with_a_charset_reaches_the_route(tmp_path: Path) -> None:
 def test_json_from_a_foreign_page_is_refused(
     tmp_path: Path, headers: dict[str, str]
 ) -> None:
-    with TestClient(build_web_app(tmp_path)) as client:
+    with signed_in_client(build_web_app(tmp_path)) as client:
         response = client.post("/api/checkin/end", json={}, headers=headers)
 
     _assert_refused(403, response)
@@ -112,7 +116,7 @@ def test_json_from_a_foreign_page_is_refused(
 def test_json_from_the_page_itself_reaches_the_route(tmp_path: Path) -> None:
     headers = {"Origin": "http://testserver:8000", "Sec-Fetch-Site": "same-origin"}
 
-    with TestClient(build_web_app(tmp_path)) as client:
+    with signed_in_client(build_web_app(tmp_path)) as client:
         response = client.post("/api/checkin/end", json={}, headers=headers)
 
     assert response.status_code == 200
@@ -121,7 +125,7 @@ def test_json_from_the_page_itself_reaches_the_route(tmp_path: Path) -> None:
 def test_a_read_needs_no_json_type_and_ignores_the_origin(tmp_path: Path) -> None:
     headers = {"Origin": "https://attacker.example", "Sec-Fetch-Site": "cross-site"}
 
-    with TestClient(build_web_app(tmp_path)) as client:
+    with signed_in_client(build_web_app(tmp_path)) as client:
         response = client.get("/api/state", headers=headers)
 
     assert response.status_code == 200
@@ -130,7 +134,7 @@ def test_a_read_needs_no_json_type_and_ignores_the_origin(tmp_path: Path) -> Non
 def test_a_body_above_the_limit_is_refused(tmp_path: Path) -> None:
     body = b'{"text": "' + b"a" * MAX_BODY_BYTES + b'"}'
 
-    with TestClient(build_web_app(tmp_path)) as client:
+    with signed_in_client(build_web_app(tmp_path)) as client:
         response = client.post(
             "/api/onboarding/messages",
             content=body,
@@ -146,7 +150,7 @@ def _chunks() -> Iterator[bytes]:
 
 
 def test_a_body_without_a_length_is_refused(tmp_path: Path) -> None:
-    with TestClient(build_web_app(tmp_path)) as client:
+    with signed_in_client(build_web_app(tmp_path)) as client:
         response = client.post(
             "/api/onboarding/messages",
             content=_chunks(),
@@ -157,21 +161,21 @@ def test_a_body_without_a_length_is_refused(tmp_path: Path) -> None:
 
 
 def test_an_unknown_api_path_gives_the_portuguese_404(tmp_path: Path) -> None:
-    with TestClient(build_web_app(tmp_path)) as client:
+    with signed_in_client(build_web_app(tmp_path)) as client:
         response = client.get("/api/unknown")
 
     _assert_refused(404, response)
 
 
 def test_a_wrong_api_method_gives_the_portuguese_405(tmp_path: Path) -> None:
-    with TestClient(build_web_app(tmp_path)) as client:
+    with signed_in_client(build_web_app(tmp_path)) as client:
         response = client.post("/api/state", json={})
 
     _assert_refused(405, response)
 
 
 def test_api_answers_are_not_stored_by_the_browser(tmp_path: Path) -> None:
-    with TestClient(build_web_app(tmp_path)) as client:
+    with signed_in_client(build_web_app(tmp_path)) as client:
         read = client.get("/api/state")
         refused = client.post("/api/checkin/end", content=b"{}")
         page = client.get("/")
@@ -185,7 +189,7 @@ def test_api_answers_are_not_stored_by_the_browser(tmp_path: Path) -> None:
 
 
 def test_a_missing_page_file_keeps_the_static_404(tmp_path: Path) -> None:
-    with TestClient(build_web_app(tmp_path)) as client:
+    with signed_in_client(build_web_app(tmp_path)) as client:
         response = client.get("/missing.js")
 
     assert response.status_code == 404

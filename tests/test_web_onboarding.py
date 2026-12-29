@@ -7,7 +7,6 @@ from datetime import date
 from typing import TYPE_CHECKING, Any
 
 import pytest
-from fastapi.testclient import TestClient
 
 from garmin_auth_fakes import _write_fake_token
 from garmin_push_fakes import FakeGarminCalendar, push_factory_for, week_text
@@ -42,6 +41,7 @@ from web_fakes import (
     adapter_factory_for,
     build_web_app,
     context_of,
+    signed_in_client,
     web_database,
     web_environ,
 )
@@ -71,7 +71,7 @@ def _seed_macro(tmp_path: Path) -> None:
 
 
 def _post(app: FastAPI, path: str, body: dict[str, Any] | None = None) -> Any:
-    with TestClient(app) as client:
+    with signed_in_client(app) as client:
         return client.post(path, json={} if body is None else body)
 
 
@@ -82,7 +82,7 @@ def _stored_turns(tmp_path: Path) -> list[tuple[str, str]]:
 
 
 def test_onboarding_without_a_session_shows_the_first_intro(tmp_path: Path) -> None:
-    with TestClient(_app(tmp_path)) as client:
+    with signed_in_client(_app(tmp_path)) as client:
         body = client.get("/api/onboarding").json()
 
     assert body == {
@@ -138,7 +138,7 @@ def test_turn_is_stored_and_comes_back_with_the_session(tmp_path: Path) -> None:
     _post(app, "/api/onboarding/session", {"reopening": False})
 
     reply = _post(app, "/api/onboarding/messages", {"text": " Quero correr \x07"})
-    with TestClient(app) as client:
+    with signed_in_client(app) as client:
         session = client.get("/api/onboarding").json()
 
     assert reply.json() == {
@@ -331,7 +331,7 @@ def test_week_one_that_needs_a_code_says_so(
     app = _week_one_app(tmp_path, QueuedReplyAdapter([reply]), factory, environ)
 
     body = _post(app, "/api/week-one").json()
-    with TestClient(app) as client:
+    with signed_in_client(app) as client:
         garmin = client.get("/api/state").json()["garmin"]
 
     assert body == {

@@ -7,7 +7,6 @@ from contextlib import closing
 from typing import TYPE_CHECKING
 
 import pytest
-from fastapi.testclient import TestClient
 
 from llm_fakes import QueuedReplyAdapter
 from training_season.database import connect
@@ -27,8 +26,10 @@ from training_season.web_settings import (
 from web_fakes import (
     PLACEHOLDER_PAGE,
     FailingClock,
+    FixedClock,
     RecordingAdapterFactory,
     build_web_app,
+    signed_in_client,
     web_environ,
 )
 
@@ -52,7 +53,7 @@ def _assert_security_headers(headers: Mapping[str, str]) -> None:
 
 
 def test_root_serves_the_page_with_the_security_headers(tmp_path: Path) -> None:
-    with TestClient(build_web_app(tmp_path)) as client:
+    with signed_in_client(build_web_app(tmp_path)) as client:
         response = client.get("/")
 
     assert response.status_code == 200
@@ -64,7 +65,7 @@ def test_root_serves_the_page_with_the_security_headers(tmp_path: Path) -> None:
 
 
 def test_foreign_host_is_refused(tmp_path: Path) -> None:
-    with TestClient(build_web_app(tmp_path)) as client:
+    with signed_in_client(build_web_app(tmp_path)) as client:
         response = client.get("/api/state", headers={"Host": "attacker.example"})
 
     assert response.status_code == 400
@@ -72,7 +73,7 @@ def test_foreign_host_is_refused(tmp_path: Path) -> None:
 
 
 def test_api_docs_are_not_served(tmp_path: Path) -> None:
-    with TestClient(build_web_app(tmp_path)) as client:
+    with signed_in_client(build_web_app(tmp_path)) as client:
         statuses = [client.get(path).status_code for path in ("/docs", "/openapi.json")]
 
     assert statuses == [404, 404]
@@ -82,7 +83,7 @@ def test_database_failure_gives_503_with_the_fixed_text(tmp_path: Path) -> None:
     app = build_web_app(tmp_path)
     (tmp_path / "web.db").write_bytes(b"not a sqlite file" * 100)
 
-    with TestClient(app) as client:
+    with signed_in_client(app) as client:
         response = client.get("/api/state")
 
     assert response.status_code == 503
@@ -96,7 +97,7 @@ def test_unknown_error_gives_500_without_its_text(
     clock = FailingClock()
     app = build_web_app(tmp_path, clock=clock)
 
-    with TestClient(app) as client, caplog.at_level(logging.ERROR):
+    with signed_in_client(app) as client, caplog.at_level(logging.ERROR):
         response = client.get("/api/state")
 
     assert response.status_code == 500
@@ -108,7 +109,9 @@ def test_unknown_error_gives_500_without_its_text(
 
 def test_root_serves_the_packaged_page_and_its_files(tmp_path: Path) -> None:
     dependencies = WebDependencies(
-        environ=web_environ(tmp_path), adapter_factory=RecordingAdapterFactory()
+        environ=web_environ(tmp_path),
+        adapter_factory=RecordingAdapterFactory(),
+        clock=FixedClock(),
     )
     scripts = {
         "chat.js",
@@ -116,6 +119,7 @@ def test_root_serves_the_packaged_page_and_its_files(tmp_path: Path) -> None:
         "checkin.js",
         "constants.js",
         "flow.js",
+        "login.js",
         "mfa.js",
         "onboarding.js",
         "plan.js",
@@ -123,9 +127,16 @@ def test_root_serves_the_packaged_page_and_its_files(tmp_path: Path) -> None:
         "sync.js",
         "view.js",
     }
-    styles = {"tokens.css", "base.css", "layout.css", "components.css", "plan.css"}
+    styles = {
+        "tokens.css",
+        "base.css",
+        "layout.css",
+        "components.css",
+        "login.css",
+        "plan.css",
+    }
 
-    with TestClient(create_app(dependencies)) as client:
+    with signed_in_client(create_app(dependencies)) as client:
         root = client.get("/")
         assets = {name: client.get(f"/{name}") for name in sorted(scripts | styles)}
 
@@ -135,7 +146,8 @@ def test_root_serves_the_packaged_page_and_its_files(tmp_path: Path) -> None:
     }
 
     assert {path.name for path in STATIC_DIR.iterdir()} == {
-        "index.html"
+        "index.html",
+        "login.html",
     } | scripts | styles
     assert root.status_code == 200
     assert root.text == (STATIC_DIR / "index.html").read_text(encoding="utf-8")

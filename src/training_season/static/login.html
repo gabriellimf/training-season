@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121417" media="(prefers-color-scheme: dark)">
+  <title>Entrar · Treinador</title>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="login.css">
+  <script type="module" src="login.js"></script>
+</head>
+<body>
+  <main class="login">
+    <h1 class="login-title">Treinador</h1>
+    <form id="login-form" class="login-form" method="post">
+      <label for="login-password">Senha</label>
+      <input id="login-password" class="login-password" type="password" autocomplete="current-password" maxlength="1024" enterkeyhint="go" required autofocus>
+      <button id="login-submit" class="button-primary" type="submit">Entrar</button>
+      <p id="login-error" class="login-error" role="alert"></p>
+    </form>
+  </main>
+</body>
+</html>

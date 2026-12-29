@@ -1,4 +1,4 @@
-import { TEXT } from "./constants.js";
+import { LOGIN_PAGE, TEXT } from "./constants.js";
 
 export class ApiFailure extends Error {
   constructor(kind, message) {
@@ -14,6 +14,7 @@ export function requireApiFailure(error) {
 // The server guard answers 403, 404, 405, 411, 413 and 415 with status "invalid".
 function failureOf(statusCode, payload) {
   const message = payload && typeof payload.message === "string" ? payload.message : null;
+  if (payload?.status === "signed_out") return new ApiFailure("signed_out", message ?? TEXT.serverError);
   if (statusCode === 409) {
     return new ApiFailure(payload?.status === "busy" ? "busy" : "conflict", message ?? TEXT.serverError);
   }
@@ -37,6 +38,7 @@ async function apiCall(method, path, body) {
   if (response.ok) return payload;
   const failure = failureOf(response.status, payload);
   console.warn("api", failure.kind, response.status);
+  if (failure.kind === "signed_out" && location.pathname !== LOGIN_PAGE) location.replace(LOGIN_PAGE);
   throw failure;
 }
 

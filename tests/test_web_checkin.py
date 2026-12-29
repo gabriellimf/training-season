@@ -5,14 +5,19 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 import pytest
-from fastapi.testclient import TestClient
 
 from llm_fakes import QueuedReplyAdapter, UnavailableAdapter
 from training_season.checkin_chat import CHECKIN_INTRO
 from training_season.checkin_questions import CHECKIN_SAVED_TEXT
 from training_season.web_checkin_routes import CHECKIN_ENDED_TEXT, NO_OPEN_CHECKIN_TEXT
 from training_season.web_responses import BUSY_TEXT
-from web_fakes import adapter_factory_for, build_web_app, context_of, web_database
+from web_fakes import (
+    adapter_factory_for,
+    build_web_app,
+    context_of,
+    signed_in_client,
+    web_database,
+)
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -30,12 +35,12 @@ def _app(tmp_path: Path, adapter: LLMAdapter | None = None) -> FastAPI:
 
 
 def _post(app: FastAPI, path: str, body: dict[str, Any] | None = None) -> Any:
-    with TestClient(app) as client:
+    with signed_in_client(app) as client:
         return client.post(path, json={} if body is None else body)
 
 
 def _checkin(app: FastAPI) -> Any:
-    with TestClient(app) as client:
+    with signed_in_client(app) as client:
         return client.get("/api/checkin").json()
 
 
